@@ -1,0 +1,1393 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#101216">
+  <title>livemd - local-first Markdown workspace</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --panel: #ffffff;
+      --panel-2: #f0f2f5;
+      --text: #17191d;
+      --muted: #68707d;
+      --border: #dfe3e8;
+      --accent: #5b5ce2;
+      --accent-2: #4546c7;
+      --danger: #c93434;
+      --success: #21875a;
+      --shadow: 0 16px 40px rgba(18, 24, 40, .10);
+      --radius: 10px;
+      --sidebar: 270px;
+      --outline: 220px;
+      --editor-font: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --ui-font: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    html[data-theme="dark"] {
+      --bg: #101216;
+      --panel: #171a20;
+      --panel-2: #20242c;
+      --text: #e8ebf0;
+      --muted: #9aa3b2;
+      --border: #2b313b;
+      --accent: #8b8cff;
+      --accent-2: #a4a5ff;
+      --danger: #ff7474;
+      --success: #61d39a;
+      --shadow: 0 16px 40px rgba(0, 0, 0, .32);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    body { font-family: var(--ui-font); background: var(--bg); color: var(--text); }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    .app { height: 100%; display: grid; grid-template-rows: 52px 1fr 26px; }
+    .topbar {
+      display: flex; align-items: center; gap: 8px; padding: 0 10px;
+      background: var(--panel); border-bottom: 1px solid var(--border); min-width: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .logo {
+      width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px;
+      color: white; background: linear-gradient(135deg, #5b5ce2, #825ee4); font-weight: 800;
+    }
+    .brand-name { font-weight: 760; letter-spacing: -.02em; }
+    .crumb { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
+    .spacer { flex: 1; }
+    .toolbar { display: flex; align-items: center; gap: 6px; }
+    .btn, .icon-btn, .seg button {
+      border: 1px solid var(--border); background: var(--panel); border-radius: 8px;
+      min-height: 34px; padding: 0 11px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    }
+    .btn:hover, .icon-btn:hover, .seg button:hover { background: var(--panel-2); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: white; }
+    .btn.primary:hover { background: var(--accent-2); }
+    .btn.danger { color: var(--danger); }
+    .icon-btn { width: 34px; padding: 0; }
+    .mobile-only { display: none; }
+    .workspace { display: grid; grid-template-columns: var(--sidebar) 1fr var(--outline); min-height: 0; }
+    .sidebar, .outline-panel { background: var(--panel); min-height: 0; display: flex; flex-direction: column; }
+    .sidebar { border-right: 1px solid var(--border); }
+    .outline-panel { border-left: 1px solid var(--border); }
+    .side-head { padding: 10px; border-bottom: 1px solid var(--border); display: grid; gap: 8px; }
+    .side-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .side-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search {
+      width: 100%; border: 1px solid var(--border); background: var(--bg); border-radius: 8px;
+      height: 34px; padding: 0 10px; outline: none;
+    }
+    .search:focus, textarea:focus, input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+    .file-tree { flex: 1; overflow: auto; padding: 6px; }
+    .file-item {
+      width: 100%; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px;
+      border: 0; background: transparent; border-radius: 7px; text-align: left; color: var(--text);
+    }
+    .file-item:hover { background: var(--panel-2); }
+    .file-item.active { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); color: var(--accent-2); }
+    .file-icon { opacity: .72; width: 15px; text-align: center; flex: 0 0 15px; }
+    .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .empty-side { padding: 20px 14px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .main { min-width: 0; min-height: 0; background: var(--panel); position: relative; }
+    .docbar { display: flex; align-items: center; gap: 7px; padding: 0 8px; border-bottom: 1px solid var(--border); min-width: 0; }
+    .doc-title { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dirty-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: none; }
+    .dirty .dirty-dot { display: inline-block; }
+    .seg { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .seg button { border: 0; border-radius: 0; min-height: 30px; padding: 0 9px; }
+    .seg button.active { background: var(--panel-2); color: var(--accent-2); }
+    .editor-actions { display: flex; align-items: center; gap: 2px; overflow-x: auto; }
+    .format-btn { border: 0; background: transparent; width: 30px; height: 30px; border-radius: 6px; font-family: var(--editor-font); }
+    .format-btn:hover { background: var(--panel-2); }
+    .surface { min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
+    .surface.editor-mode { grid-template-columns: 1fr; }
+    .surface.preview-mode { grid-template-columns: 1fr; }
+    .surface.editor-mode .preview-wrap, .surface.preview-mode .editor-wrap { display: none; }
+    .editor-wrap, .preview-wrap { min-width: 0; min-height: 0; position: relative; }
+    .editor-wrap { border-right: 1px solid var(--border); }
+    #editor {
+      width: 100%; height: 100%; resize: none; border: 0; outline: none; background: var(--panel);
+      color: var(--text); padding: 24px clamp(18px, 4vw, 54px) 80px; line-height: 1.62;
+      font: 15px/1.62 var(--editor-font); tab-size: 2; caret-color: var(--accent);
+    }
+    .preview-wrap { overflow: auto; background: var(--panel); }
+    .preview { max-width: 860px; margin: 0 auto; padding: 28px clamp(20px, 5vw, 64px) 100px; line-height: 1.68; }
+    .preview h1, .preview h2, .preview h3, .preview h4, .preview h5, .preview h6 { line-height: 1.25; margin: 1.5em 0 .55em; letter-spacing: -.025em; }
+    .preview h1 { font-size: 2.05em; border-bottom: 1px solid var(--border); padding-bottom: .32em; }
+    .preview h2 { font-size: 1.55em; border-bottom: 1px solid var(--border); padding-bottom: .28em; }
+    .preview h3 { font-size: 1.25em; }
+    .preview p { margin: .85em 0; }
+    .preview a, .wikilink { color: var(--accent-2); text-decoration: none; }
+    .preview a:hover, .wikilink:hover { text-decoration: underline; }
+    .wikilink { border: 0; background: transparent; padding: 0; font: inherit; }
+    .preview code { font-family: var(--editor-font); background: var(--panel-2); border-radius: 5px; padding: .13em .35em; font-size: .9em; }
+    .preview pre { overflow: auto; background: #11141a; color: #e8edf5; border-radius: 10px; padding: 16px; line-height: 1.5; }
+    .preview pre code { background: transparent; padding: 0; color: inherit; }
+    .preview blockquote { margin: 1em 0; border-left: 4px solid var(--accent); background: var(--panel-2); padding: .55em 1em; color: var(--muted); }
+    .preview table { width: 100%; border-collapse: collapse; display: block; overflow-x: auto; }
+    .preview th, .preview td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; }
+    .preview th { background: var(--panel-2); }
+    .preview img { max-width: 100%; border-radius: 8px; }
+    .preview hr { border: 0; border-top: 1px solid var(--border); margin: 2em 0; }
+    .preview ul, .preview ol { padding-left: 1.65em; }
+    .preview li { margin: .25em 0; }
+    .frontmatter { border: 1px solid var(--border); background: var(--panel-2); border-radius: 8px; padding: 10px 12px; font-family: var(--editor-font); font-size: 12px; color: var(--muted); white-space: pre-wrap; }
+    .outline-head { padding: 13px 12px; font-weight: 700; border-bottom: 1px solid var(--border); }
+    .outline { overflow: auto; padding: 8px; }
+    .outline button { width: 100%; border: 0; background: transparent; color: var(--muted); text-align: left; min-height: 28px; border-radius: 6px; padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .outline button:hover { background: var(--panel-2); color: var(--text); }
+    .statusbar { display: flex; align-items: center; gap: 14px; padding: 0 10px; border-top: 1px solid var(--border); background: var(--panel); color: var(--muted); font-size: 11px; }
+    .statusbar .right { margin-left: auto; display: flex; gap: 12px; }
+    .welcome { position: absolute; inset: 0; display: grid; place-items: center; padding: 30px; overflow: auto; }
+    .welcome-card { max-width: 720px; width: 100%; border: 1px solid var(--border); background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); padding: clamp(24px, 5vw, 46px); }
+    .welcome-card h1 { margin: 0 0 8px; font-size: clamp(28px, 5vw, 46px); letter-spacing: -.045em; }
+    .welcome-card p { color: var(--muted); line-height: 1.6; }
+    .welcome-actions { display: flex; flex-wrap: wrap; gap: 9px; margin: 24px 0 16px; }
+    .feature-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-top: 24px; }
+    .feature { border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .feature strong { display: block; margin-bottom: 4px; }
+    .feature span { color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .notice { border-left: 3px solid var(--accent); background: var(--panel-2); padding: 10px 12px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+    dialog { border: 1px solid var(--border); border-radius: 14px; padding: 0; color: var(--text); background: var(--panel); box-shadow: var(--shadow); width: min(620px, calc(100vw - 24px)); }
+    dialog::backdrop { background: rgba(0, 0, 0, .42); backdrop-filter: blur(2px); }
+    .dialog-head { display: flex; align-items: center; gap: 10px; padding: 15px 16px; border-bottom: 1px solid var(--border); }
+    .dialog-head strong { font-size: 16px; }
+    .dialog-body { padding: 16px; max-height: min(70vh, 650px); overflow: auto; }
+    .dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+    .field { display: grid; gap: 6px; margin-bottom: 14px; }
+    .field label { font-size: 13px; font-weight: 650; }
+    .field input, .field select { height: 38px; border: 1px solid var(--border); background: var(--bg); border-radius: 8px; padding: 0 10px; outline: none; }
+    .field small { color: var(--muted); line-height: 1.4; }
+    .check { display: flex; align-items: center; gap: 9px; margin: 12px 0; }
+    .palette-input { width: 100%; height: 48px; border: 0; border-bottom: 1px solid var(--border); background: var(--panel); padding: 0 16px; outline: none; font-size: 16px; }
+    .command-list, .result-list { padding: 6px; max-height: 52vh; overflow: auto; }
+    .command, .result { width: 100%; border: 0; background: transparent; border-radius: 8px; padding: 10px; display: flex; align-items: center; gap: 12px; text-align: left; }
+    .command:hover, .command.selected, .result:hover { background: var(--panel-2); }
+    .command kbd { margin-left: auto; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; padding: 2px 6px; color: var(--muted); font-size: 11px; }
+    .result { display: block; }
+    .result strong { display: block; margin-bottom: 4px; }
+    .result span { color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .toast-stack { position: fixed; right: 14px; bottom: 40px; z-index: 1000; display: grid; gap: 8px; pointer-events: none; }
+    .toast { min-width: 240px; max-width: min(420px, calc(100vw - 28px)); background: var(--text); color: var(--panel); border-radius: 9px; padding: 11px 13px; box-shadow: var(--shadow); font-size: 13px; animation: toast-in .18s ease-out; }
+    @keyframes toast-in { from { transform: translateY(6px); opacity: 0; } }
+    .hidden { display: none !important; }
+    .drop-overlay { position: fixed; inset: 10px; z-index: 900; border: 2px dashed var(--accent); border-radius: 16px; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); display: none; place-items: center; font-size: 18px; font-weight: 700; pointer-events: none; }
+    body.dragging .drop-overlay { display: grid; }
+    @media (max-width: 1050px) {
+      .workspace { grid-template-columns: var(--sidebar) 1fr; }
+      .outline-panel { display: none; }
+      .crumb { max-width: 34vw; }
+    }
+    @media (max-width: 760px) {
+      .app { grid-template-rows: 52px 1fr 26px; }
+      .mobile-only { display: inline-flex; }
+      .desktop-label, .crumb { display: none; }
+      .topbar { padding: 0 6px; gap: 5px; }
+      .workspace { display: block; position: relative; }
+      .sidebar { position: absolute; z-index: 30; inset: 0 auto 0 0; width: min(86vw, 330px); transform: translateX(-102%); transition: transform .2s ease; box-shadow: var(--shadow); }
+      body.sidebar-open .sidebar { transform: translateX(0); }
+      .main { height: 100%; }
+      .surface { grid-template-columns: 1fr; }
+      .surface .preview-wrap { display: none; }
+      .surface.preview-mode .preview-wrap { display: block; }
+      .editor-wrap { border-right: 0; }
+      .editor-actions { display: none; }
+      .docbar { gap: 4px; padding: 0 5px; }
+      .doc-title { max-width: 100px; }
+      .seg button[data-mode="split"] { display: none; }
+      .seg button { padding: 0 8px; }
+      .topbar .btn:not(.primary) { padding: 0 8px; }
+      .feature-grid { grid-template-columns: 1fr; }
+      .statusbar > span:nth-child(2) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <button class="icon-btn mobile-only" id="sidebarToggle" aria-label="Toggle files">&#9776;</button>
+      <div class="brand">
+        <div class="logo">L</div>
+        <span class="brand-name">livemd</span>
+      </div>
+      <span class="crumb" id="crumb">Local-first Markdown workspace</span>
+      <div class="spacer"></div>
+      <div class="toolbar">
+        <button class="btn" id="openFolderBtn" title="Open folder (Ctrl/Cmd+O)"><span>&#128193;</span><span class="desktop-label">Open folder</span></button>
+        <button class="btn" id="shareBtn" title="Copy permalink (Ctrl/Cmd+Shift+P)" disabled><span>&#128279;</span><span class="desktop-label">Permalink</span></button>
+        <button class="icon-btn" id="commandBtn" title="Commands (Ctrl/Cmd+K)">&#8984;</button>
+        <button class="icon-btn" id="settingsBtn" title="Settings">&#9881;</button>
+      </div>
+    </header>
+
+    <section class="workspace">
+      <aside class="sidebar">
+        <div class="side-head">
+          <div class="side-title">
+            <strong id="folderName">No folder</strong>
+            <div>
+              <button class="icon-btn" id="newNoteBtn" title="New note" disabled>+</button>
+            </div>
+          </div>
+          <input class="search" id="fileFilter" type="search" placeholder="Filter files..." autocomplete="off">
+        </div>
+        <div class="file-tree" id="fileTree">
+          <div class="empty-side">Open a local folder. Markdown files remain on your device and save directly to disk.</div>
+        </div>
+      </aside>
+
+      <main class="main" id="mainPanel">
+        <section class="welcome" id="welcome">
+          <div class="welcome-card">
+            <h1>Markdown, directly on disk.</h1>
+            <p>Open a folder, edit Markdown, preview it, and save without uploads, accounts, builds, or a backend.</p>
+            <div class="welcome-actions">
+              <button class="btn primary" id="welcomeOpenBtn">Open local folder</button>
+              <button class="btn" id="reopenBtn" hidden>Reopen recent folder</button>
+              <button class="btn" id="privateBtn">Open private workspace</button>
+              <button class="btn" id="sampleBtn">Try a sample note</button>
+              <button class="btn" id="recoverBtn">Recover drafts</button>
+            </div>
+            <div class="notice" id="supportNotice">Checking browser support...</div>
+            <div class="feature-grid">
+              <div class="feature"><strong>Direct save</strong><span>Uses the File System Access API when available.</span></div>
+              <div class="feature"><strong>Crash recovery</strong><span>Mirrors working drafts into Origin Private File System storage.</span></div>
+              <div class="feature"><strong>Share snapshots</strong><span>Compressed Markdown lives in the URL fragment and is not sent to a server.</span></div>
+              <div class="feature"><strong>Zero dependencies</strong><span>One HTML file. No install, account, analytics, or network calls.</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="documentView" class="hidden" style="display:grid;grid-template-rows:42px 1fr;min-height:0;height:100%">
+          <div class="docbar" id="docbar">
+            <span class="dirty-dot" title="Unsaved changes"></span>
+            <span class="doc-title" id="docTitle">Untitled.md</span>
+            <div class="spacer"></div>
+            <div class="editor-actions" aria-label="Formatting">
+              <button class="format-btn" data-format="bold" title="Bold"><strong>B</strong></button>
+              <button class="format-btn" data-format="italic" title="Italic"><em>I</em></button>
+              <button class="format-btn" data-format="code" title="Inline code">&lt;/&gt;</button>
+              <button class="format-btn" data-format="link" title="Link">[]</button>
+              <button class="format-btn" data-format="heading" title="Heading">H</button>
+              <button class="format-btn" data-format="task" title="Task">[ ]</button>
+              <button class="format-btn" data-format="quote" title="Quote">&gt;</button>
+            </div>
+            <div class="seg" aria-label="View mode">
+              <button data-mode="editor">Edit</button>
+              <button data-mode="split" class="active">Split</button>
+              <button data-mode="preview">Preview</button>
+            </div>
+            <button class="icon-btn" id="saveBtn" title="Save (Ctrl/Cmd+S)" disabled>&#128190;</button>
+            <button class="icon-btn" id="moreBtn" title="Document actions">&#8942;</button>
+          </div>
+          <div class="surface" id="surface">
+            <div class="editor-wrap">
+              <textarea id="editor" aria-label="Markdown editor" spellcheck="true" placeholder="Start writing Markdown..."></textarea>
+            </div>
+            <div class="preview-wrap" id="previewWrap">
+              <article class="preview" id="preview"></article>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <aside class="outline-panel">
+        <div class="outline-head">Outline</div>
+        <nav class="outline" id="outline"><div class="empty-side">Headings appear here.</div></nav>
+      </aside>
+    </section>
+
+    <footer class="statusbar">
+      <span id="saveStatus">Ready</span>
+      <span id="storageStatus">Local only</span>
+      <div class="right">
+        <span id="cursorStatus">Ln 1, Col 1</span>
+        <span id="wordStatus">0 words</span>
+        <span id="readStatus">0 min read</span>
+      </div>
+    </footer>
+  </div>
+
+  <dialog id="settingsDialog">
+    <form method="dialog">
+      <div class="dialog-head"><strong>Settings</strong><div class="spacer"></div><button class="icon-btn" value="cancel" aria-label="Close">&times;</button></div>
+      <div class="dialog-body">
+        <div class="field">
+          <label for="themeSelect">Theme</label>
+          <select id="themeSelect"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </div>
+        <label class="check"><input type="checkbox" id="autosaveCheck"> Autosave changes to disk</label>
+        <label class="check"><input type="checkbox" id="spellcheckCheck"> Editor spellcheck</label>
+        <label class="check"><input type="checkbox" id="syncScrollCheck"> Sync editor and preview scrolling</label>
+        <div class="field">
+          <label for="shareBaseInput">Public app URL for permalinks</label>
+          <input id="shareBaseInput" type="url" placeholder="https://example.github.io/livemd/">
+          <small>Set this when running the app from file:// or localhost. The Markdown snapshot is stored after # in the URL.</small>
+        </div>
+        <div class="field">
+          <label for="fontSizeInput">Editor font size</label>
+          <input id="fontSizeInput" type="range" min="12" max="22" step="1">
+        </div>
+      </div>
+      <div class="dialog-foot"><button class="btn" value="cancel">Cancel</button><button class="btn primary" id="saveSettingsBtn" value="default">Save settings</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="commandDialog">
+    <input class="palette-input" id="commandInput" placeholder="Type a command..." autocomplete="off">
+    <div class="command-list" id="commandList"></div>
+  </dialog>
+
+  <dialog id="searchDialog">
+    <div class="dialog-head"><strong>Search folder contents</strong><div class="spacer"></div><button class="icon-btn" id="closeSearchBtn" aria-label="Close">&times;</button></div>
+    <div class="dialog-body" style="padding:0">
+      <input class="palette-input" id="contentSearchInput" placeholder="Search Markdown files..." autocomplete="off">
+      <div class="result-list" id="searchResults"><div class="empty-side">Type at least two characters.</div></div>
+    </div>
+  </dialog>
+
+  <dialog id="recoveryDialog">
+    <div class="dialog-head"><strong>Recovered drafts</strong><div class="spacer"></div><button class="icon-btn" id="closeRecoveryBtn" aria-label="Close">&times;</button></div>
+    <div class="dialog-body" id="recoveryList"><div class="empty-side">Loading...</div></div>
+  </dialog>
+
+  <dialog id="actionsDialog">
+    <div class="dialog-head"><strong>Document actions</strong><div class="spacer"></div><button class="icon-btn" id="closeActionsBtn" aria-label="Close">&times;</button></div>
+    <div class="dialog-body" style="display:grid;gap:8px">
+      <button class="btn" id="copyMarkdownBtn">Copy Markdown</button>
+      <button class="btn" id="downloadMarkdownBtn">Download a copy</button>
+      <button class="btn" id="saveAsBtn">Save as...</button>
+      <button class="btn" id="exportHtmlBtn">Export rendered HTML</button>
+      <button class="btn" id="renameBtn">Rename file</button>
+      <button class="btn danger" id="deleteBtn">Delete file</button>
+    </div>
+  </dialog>
+
+  <div class="toast-stack" id="toastStack"></div>
+  <div class="drop-overlay">Drop Markdown files to import</div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    const $ = (s) => document.querySelector(s);
+    const $$ = (s) => [...document.querySelectorAll(s)];
+    const markdownExt = /\.(md|markdown|mdown|mkd|txt)$/i;
+    const state = {
+      rootHandle: null,
+      rootName: "",
+      rootKind: "none",
+      files: new Map(),
+      activePath: "",
+      activeHandle: null,
+      content: "",
+      original: "",
+      dirty: false,
+      virtual: false,
+      viewMode: innerWidth < 760 ? "editor" : "split",
+      renderTimer: 0,
+      saveTimer: 0,
+      searchTimer: 0,
+      objectUrls: [],
+      settings: {
+        theme: "system",
+        autosave: true,
+        spellcheck: true,
+        syncScroll: true,
+        shareBase: "",
+        fontSize: 15
+      }
+    };
+
+    const els = {
+      welcome: $("#welcome"), documentView: $("#documentView"), editor: $("#editor"), preview: $("#preview"), previewWrap: $("#previewWrap"),
+      fileTree: $("#fileTree"), folderName: $("#folderName"), fileFilter: $("#fileFilter"), crumb: $("#crumb"), docTitle: $("#docTitle"),
+      docbar: $("#docbar"), surface: $("#surface"), outline: $("#outline"), saveBtn: $("#saveBtn"), shareBtn: $("#shareBtn"),
+      saveStatus: $("#saveStatus"), storageStatus: $("#storageStatus"), cursorStatus: $("#cursorStatus"), wordStatus: $("#wordStatus"), readStatus: $("#readStatus"),
+      supportNotice: $("#supportNotice"), reopenBtn: $("#reopenBtn"), newNoteBtn: $("#newNoteBtn"), toastStack: $("#toastStack")
+    };
+
+    function toast(message, ms = 2600) {
+      const node = document.createElement("div");
+      node.className = "toast";
+      node.textContent = message;
+      els.toastStack.append(node);
+      setTimeout(() => node.remove(), ms);
+    }
+
+    function setStatus(text) { els.saveStatus.textContent = text; }
+
+    function loadSettings() {
+      try { Object.assign(state.settings, JSON.parse(localStorage.getItem("livemd:settings") || "{}")); } catch (_) {}
+      applySettings();
+    }
+
+    function applySettings() {
+      const chosen = state.settings.theme;
+      const dark = chosen === "dark" || (chosen === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      els.editor.spellcheck = !!state.settings.spellcheck;
+      els.editor.style.fontSize = state.settings.fontSize + "px";
+      $("meta[name='theme-color']").content = dark ? "#101216" : "#ffffff";
+    }
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open("livemd", 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("handles")) db.createObjectStore("handles");
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbSet(key, value) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("handles", "readwrite");
+        tx.objectStore("handles").put(value, key);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbGet(key) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("handles", "readonly");
+        const req = tx.objectStore("handles").get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function hasPermission(handle, write = true) {
+      if (!handle) return false;
+      const opts = { mode: write ? "readwrite" : "read" };
+      if ((await handle.queryPermission(opts)) === "granted") return true;
+      return (await handle.requestPermission(opts)) === "granted";
+    }
+
+    async function initRecent() {
+      try {
+        const recent = await idbGet("recentFolder");
+        if (recent) {
+          els.reopenBtn.hidden = false;
+          els.reopenBtn.dataset.name = recent.name || "recent folder";
+          els.reopenBtn.textContent = "Reopen " + (recent.name || "recent folder");
+        }
+      } catch (_) {}
+    }
+
+    function updateSupport() {
+      const fsa = "showDirectoryPicker" in window;
+      const opfs = !!navigator.storage?.getDirectory;
+      const secure = window.isSecureContext;
+      if (fsa && opfs && secure) {
+        els.supportNotice.textContent = "Full support detected. Folder writes and private draft recovery are available.";
+      } else {
+        const missing = [];
+        if (!secure) missing.push("secure context");
+        if (!fsa) missing.push("folder access");
+        if (!opfs) missing.push("OPFS recovery");
+        els.supportNotice.textContent = "Limited mode: missing " + missing.join(", ") + ". Use a Chromium browser over HTTPS or localhost for full folder access.";
+      }
+    }
+
+    async function openFolder(handle, options = {}) {
+      try {
+        const isOpfs = !!options.opfs;
+        if (!handle) {
+          if (!("showDirectoryPicker" in window)) throw new Error("This browser does not support opening local folders. Use the private workspace or a Chromium browser.");
+          handle = await window.showDirectoryPicker({ mode: "readwrite", id: "livemd-workspace" });
+        }
+        if (!isOpfs && !(await hasPermission(handle, true))) throw new Error("Folder permission was not granted.");
+        if (state.dirty) await saveCurrent();
+        state.rootHandle = handle;
+        state.rootKind = isOpfs ? "opfs" : "disk";
+        state.rootName = options.displayName || handle.name;
+        state.files.clear();
+        state.activePath = "";
+        state.activeHandle = null;
+        setStatus("Scanning folder...");
+        await scanFolder(handle);
+        if (!isOpfs) await idbSet("recentFolder", handle);
+        els.folderName.textContent = state.rootName;
+        els.crumb.textContent = state.rootName;
+        els.newNoteBtn.disabled = false;
+        renderFileTree();
+        const last = localStorage.getItem("livemd:last:" + handle.name);
+        const first = state.files.has(last) ? last : [...state.files.keys()][0];
+        if (first) await openFile(first);
+        else showWelcome(false);
+        setStatus(state.files.size + " Markdown files");
+        els.storageStatus.textContent = isOpfs ? "Private OPFS workspace" : "Disk + OPFS backup";
+        toast("Opened " + state.rootName);
+      } catch (error) {
+        if (error?.name !== "AbortError") toast(error.message || "Could not open folder");
+        setStatus("Ready");
+      }
+    }
+
+
+    async function openPrivateWorkspace() {
+      if (!navigator.storage?.getDirectory) return toast("OPFS is not available in this browser");
+      try {
+        const root = await navigator.storage.getDirectory();
+        const app = await root.getDirectoryHandle("livemd", { create: true });
+        const workspace = await app.getDirectoryHandle("workspace", { create: true });
+        await openFolder(workspace, { opfs: true, displayName: "Private workspace" });
+      } catch (error) {
+        toast(error.message || "Could not open private workspace");
+      }
+    }
+
+    async function scanFolder(root) {
+      async function walk(dir, prefix = "") {
+        const entries = [];
+        for await (const [name, handle] of dir.entries()) entries.push([name, handle]);
+        entries.sort((a, b) => (a[1].kind === b[1].kind ? a[0].localeCompare(b[0]) : a[1].kind === "directory" ? -1 : 1));
+        for (const [name, handle] of entries) {
+          if (name.startsWith(".")) continue;
+          const path = prefix ? prefix + "/" + name : name;
+          if (handle.kind === "directory") await walk(handle, path);
+          else if (markdownExt.test(name)) state.files.set(path, { path, name, handle, dir });
+        }
+      }
+      await walk(root);
+    }
+
+    function renderFileTree() {
+      const q = els.fileFilter.value.trim().toLowerCase();
+      const paths = [...state.files.keys()].filter(p => !q || p.toLowerCase().includes(q));
+      if (!paths.length) {
+        els.fileTree.innerHTML = '<div class="empty-side">' + (state.files.size ? "No matching files." : "No Markdown files yet. Create the first note.") + "</div>";
+        return;
+      }
+      els.fileTree.innerHTML = "";
+      for (const path of paths) {
+        const button = document.createElement("button");
+        button.className = "file-item" + (path === state.activePath ? " active" : "");
+        button.style.paddingLeft = (8 + Math.min(5, path.split("/").length - 1) * 15) + "px";
+        button.innerHTML = '<span class="file-icon">#</span><span class="file-name"></span>';
+        button.querySelector(".file-name").textContent = path.split("/").pop();
+        button.title = path;
+        button.addEventListener("click", () => openFile(path));
+        els.fileTree.append(button);
+      }
+    }
+
+    async function openFile(path) {
+      if (!state.files.has(path)) return;
+      if (state.dirty && state.settings.autosave) await saveCurrent();
+      const item = state.files.get(path);
+      const file = await item.handle.getFile();
+      const text = await file.text();
+      state.activePath = path;
+      state.activeHandle = item.handle;
+      state.content = text;
+      state.original = text;
+      state.virtual = false;
+      state.dirty = false;
+      localStorage.setItem("livemd:last:" + state.rootName, path);
+      showDocument();
+      els.editor.value = text;
+      els.docTitle.textContent = path;
+      els.crumb.textContent = state.rootName + " / " + path;
+      els.saveBtn.disabled = false;
+      els.shareBtn.disabled = false;
+      updateDirtyUI();
+      scheduleRender(true);
+      updateStats();
+      renderFileTree();
+      document.body.classList.remove("sidebar-open");
+      await backupDraft(false);
+    }
+
+    function showWelcome(reset = true) {
+      els.welcome.classList.remove("hidden");
+      els.documentView.classList.add("hidden");
+      if (reset) {
+        state.activePath = "";
+        state.activeHandle = null;
+        state.content = "";
+        state.original = "";
+        state.dirty = false;
+      }
+    }
+
+    function showDocument() {
+      els.welcome.classList.add("hidden");
+      els.documentView.classList.remove("hidden");
+      els.documentView.style.display = "grid";
+      setViewMode(state.viewMode);
+    }
+
+    function openVirtual(name, content, source = "Shared snapshot") {
+      state.activePath = name || "shared-note.md";
+      state.activeHandle = null;
+      state.content = content;
+      state.original = content;
+      state.virtual = true;
+      state.dirty = false;
+      showDocument();
+      els.editor.value = content;
+      els.docTitle.textContent = state.activePath;
+      els.crumb.textContent = source + " / " + state.activePath;
+      els.saveBtn.disabled = false;
+      els.shareBtn.disabled = false;
+      updateDirtyUI();
+      scheduleRender(true);
+      updateStats();
+      els.storageStatus.textContent = "Snapshot - use Save as to write";
+    }
+
+    function sampleNote() {
+      const sample = `# livemd\n\nA local-first Markdown workspace in one HTML file.\n\n## What works\n\n- Open a local folder\n- Edit and preview Markdown\n- Save directly to disk\n- Recover drafts from OPFS\n- Share a compressed document snapshot with a permalink\n- Copy or download Markdown\n\n## Task list\n\n- [x] No backend\n- [x] No account\n- [x] No external dependencies\n- [ ] Open your own folder\n\n## Wiki links\n\nUse [[Another Note]] to open a matching Markdown file in the current folder.\n\n> Your files remain on your device. A permalink contains only the current document snapshot.\n\n\`\`\`js\nconsole.log("local first");\n\`\`\`\n`;
+      openVirtual("welcome.md", sample, "Sample");
+    }
+
+    function updateDirtyUI() {
+      els.docbar.classList.toggle("dirty", state.dirty);
+      els.saveBtn.disabled = !state.activePath;
+      els.saveStatus.textContent = state.dirty ? "Unsaved" : "Saved";
+    }
+
+    function onEdit() {
+      state.content = els.editor.value;
+      state.dirty = state.content !== state.original;
+      updateDirtyUI();
+      updateStats();
+      scheduleRender();
+      clearTimeout(state.saveTimer);
+      state.saveTimer = setTimeout(async () => {
+        await backupDraft(state.dirty);
+        if (state.settings.autosave && state.dirty && !state.virtual && state.activeHandle) await saveCurrent(true);
+      }, 700);
+    }
+
+    async function saveCurrent(silent = false) {
+      clearTimeout(state.saveTimer);
+      if (!state.activePath) return;
+      if (state.virtual || !state.activeHandle) {
+        await saveAs();
+        return;
+      }
+      try {
+        setStatus("Saving...");
+        const writable = await state.activeHandle.createWritable();
+        await writable.write(state.content);
+        await writable.close();
+        state.original = state.content;
+        state.dirty = false;
+        updateDirtyUI();
+        await backupDraft(false);
+        setStatus("Saved to disk");
+        if (!silent) toast("Saved " + state.activePath);
+      } catch (error) {
+        setStatus("Save failed");
+        toast(error.message || "Save failed");
+      }
+    }
+
+    async function saveAs() {
+      try {
+        const suggestedName = (state.activePath || "note.md").split("/").pop();
+        if ("showSaveFilePicker" in window) {
+          const handle = await showSaveFilePicker({
+            suggestedName,
+            types: [{ description: "Markdown", accept: { "text/markdown": [".md", ".markdown"] } }]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(state.content);
+          await writable.close();
+          state.activeHandle = handle;
+          state.activePath = handle.name;
+          state.virtual = false;
+          state.original = state.content;
+          state.dirty = false;
+          els.docTitle.textContent = handle.name;
+          els.crumb.textContent = "Standalone file / " + handle.name;
+          els.storageStatus.textContent = "Direct file + OPFS backup";
+          updateDirtyUI();
+          await backupDraft(false);
+          toast("Saved " + handle.name);
+        } else {
+          downloadBlob(state.content, suggestedName, "text/markdown;charset=utf-8");
+        }
+      } catch (error) {
+        if (error?.name !== "AbortError") toast(error.message || "Save as failed");
+      }
+    }
+
+    async function createNote() {
+      if (!state.rootHandle) return;
+      let name = prompt("New note name", "untitled.md");
+      if (!name) return;
+      name = name.trim().replace(/^\/+/, "");
+      if (!markdownExt.test(name)) name += ".md";
+      try {
+        const parts = name.split("/").filter(Boolean);
+        const fileName = parts.pop();
+        let dir = state.rootHandle;
+        for (const part of parts) dir = await dir.getDirectoryHandle(part, { create: true });
+        const handle = await dir.getFileHandle(fileName, { create: true });
+        const path = name;
+        state.files.set(path, { path, name: fileName, handle, dir });
+        renderFileTree();
+        await openFile(path);
+        els.editor.focus();
+      } catch (error) { toast(error.message || "Could not create note"); }
+    }
+
+    async function renameCurrent() {
+      if (!state.rootHandle || state.virtual || !state.activePath) return toast("This snapshot is not attached to a folder");
+      const oldPath = state.activePath;
+      const oldName = oldPath.split("/").pop();
+      let newName = prompt("Rename file", oldName);
+      if (!newName || newName === oldName) return;
+      if (!markdownExt.test(newName)) newName += ".md";
+      const parentPath = oldPath.includes("/") ? oldPath.slice(0, oldPath.lastIndexOf("/")) : "";
+      const newPath = parentPath ? parentPath + "/" + newName : newName;
+      try {
+        const item = state.files.get(oldPath);
+        const newHandle = await item.dir.getFileHandle(newName, { create: true });
+        const writable = await newHandle.createWritable();
+        await writable.write(state.content);
+        await writable.close();
+        await item.dir.removeEntry(oldName);
+        state.files.delete(oldPath);
+        state.files.set(newPath, { path: newPath, name: newName, handle: newHandle, dir: item.dir });
+        state.activePath = newPath;
+        state.activeHandle = newHandle;
+        state.original = state.content;
+        state.dirty = false;
+        els.docTitle.textContent = newPath;
+        els.crumb.textContent = state.rootName + " / " + newPath;
+        renderFileTree();
+        toast("Renamed to " + newName);
+      } catch (error) { toast(error.message || "Rename failed"); }
+    }
+
+    async function deleteCurrent() {
+      if (!state.rootHandle || state.virtual || !state.activePath) return toast("This snapshot is not attached to a folder");
+      const path = state.activePath;
+      if (!confirm("Delete " + path + " from disk?")) return;
+      try {
+        const item = state.files.get(path);
+        await item.dir.removeEntry(item.name);
+        state.files.delete(path);
+        const next = [...state.files.keys()][0];
+        renderFileTree();
+        if (next) await openFile(next); else showWelcome(false);
+        toast("Deleted " + path);
+      } catch (error) { toast(error.message || "Delete failed"); }
+    }
+
+    function scheduleRender(immediate = false) {
+      clearTimeout(state.renderTimer);
+      state.renderTimer = setTimeout(renderPreview, immediate ? 0 : 90);
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    }
+
+    function safeUrl(raw) {
+      const decoded = raw.replace(/&amp;/g, "&").trim();
+      if (/^(https?:|mailto:|tel:|#)/i.test(decoded)) return raw;
+      if (/^data:image\/(png|jpeg|gif|webp);base64,/i.test(decoded)) return raw;
+      if (/^[a-z][a-z0-9+.-]*:/i.test(decoded) || /^\/\//.test(decoded)) return "#";
+      return raw;
+    }
+
+    function inlineMarkdown(input) {
+      let text = escapeHtml(input);
+      const stash = [];
+      const hold = (html) => { stash.push(html); return "\u0000" + (stash.length - 1) + "\u0000"; };
+      text = text.replace(/`([^`]+)`/g, (_, code) => hold("<code>" + code + "</code>"));
+      text = text.replace(/!\[([^\]]*)\]\(([^\s)]+)(?:\s+&quot;([^&]*)&quot;)?\)/g, (_, alt, url, title) => {
+        const safe = safeUrl(url);
+        return hold('<img src="' + safe + '" alt="' + alt + '"' + (title ? ' title="' + title + '"' : "") + ' loading="lazy">');
+      });
+      text = text.replace(/\[([^\]]+)\]\(([^\s)]+)(?:\s+&quot;([^&]*)&quot;)?\)/g, (_, label, url, title) => {
+        const safe = safeUrl(url);
+        return hold('<a href="' + safe + '"' + (safe.startsWith("http") ? ' target="_blank" rel="noopener noreferrer"' : "") + (title ? ' title="' + title + '"' : "") + ">" + label + "</a>");
+      });
+      text = text.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, label) => hold('<button class="wikilink" data-wiki="' + target.trim().replace(/"/g, "&quot;") + '">' + (label || target).trim() + "</button>"));
+      text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      text = text.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+      text = text.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+      text = text.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+      text = text.replace(/(^|[^_])_([^_\n]+)_/g, "$1<em>$2</em>");
+      text = text.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, (_, pre, url) => pre + '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + url + "</a>");
+      text = text.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)]);
+      return text;
+    }
+
+    function isBlockStart(lines, i) {
+      const line = lines[i] || "";
+      return /^\s*$/.test(line) || /^ {0,3}(#{1,6})\s+/.test(line) || /^ {0,3}(```|~~~)/.test(line) || /^ {0,3}>/.test(line) || /^\s*([-+*])\s+/.test(line) || /^\s*\d+[.)]\s+/.test(line) || /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line);
+    }
+
+    function renderMarkdown(source) {
+      const lines = source.replace(/\r\n?/g, "\n").split("\n");
+      const out = [];
+      let i = 0;
+      if (lines[0]?.trim() === "---") {
+        const end = lines.slice(1).findIndex(l => l.trim() === "---");
+        if (end >= 0) {
+          out.push('<div class="frontmatter">' + escapeHtml(lines.slice(1, end + 1).join("\n")) + "</div>");
+          i = end + 2;
+        }
+      }
+      while (i < lines.length) {
+        const line = lines[i];
+        if (!line.trim()) { i++; continue; }
+        const fence = line.match(/^ {0,3}(```|~~~)\s*([\w+-]*)\s*$/);
+        if (fence) {
+          const marker = fence[1], lang = fence[2];
+          const code = [];
+          i++;
+          while (i < lines.length && !new RegExp("^ {0,3}" + marker).test(lines[i])) code.push(lines[i++]);
+          i++;
+          out.push('<pre><code' + (lang ? ' class="language-' + escapeHtml(lang) + '"' : "") + ">" + escapeHtml(code.join("\n")) + "</code></pre>");
+          continue;
+        }
+        const heading = line.match(/^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
+        if (heading) {
+          const level = heading[1].length;
+          const id = slugify(heading[2]) + "-" + i;
+          out.push("<h" + level + ' id="' + id + '">' + inlineMarkdown(heading[2]) + "</h" + level + ">");
+          i++; continue;
+        }
+        if (/^ {0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)) { out.push("<hr>"); i++; continue; }
+        if (/^ {0,3}>/.test(line)) {
+          const quote = [];
+          while (i < lines.length && /^ {0,3}>/.test(lines[i])) quote.push(lines[i++].replace(/^ {0,3}> ?/, ""));
+          out.push("<blockquote>" + renderMarkdown(quote.join("\n")) + "</blockquote>");
+          continue;
+        }
+        if (i + 1 < lines.length && line.includes("|") && /^\s*\|?\s*:?-{3,}/.test(lines[i + 1])) {
+          const split = s => s.trim().replace(/^\||\|$/g, "").split("|").map(x => x.trim());
+          const heads = split(line);
+          const aligns = split(lines[i + 1]).map(x => x.startsWith(":") && x.endsWith(":") ? "center" : x.endsWith(":") ? "right" : "left");
+          i += 2;
+          const rows = [];
+          while (i < lines.length && lines[i].includes("|") && lines[i].trim()) rows.push(split(lines[i++]));
+          out.push("<table><thead><tr>" + heads.map((h, n) => '<th style="text-align:' + aligns[n] + '">' + inlineMarkdown(h) + "</th>").join("") + "</tr></thead><tbody>" + rows.map(row => "<tr>" + heads.map((_, n) => '<td style="text-align:' + aligns[n] + '">' + inlineMarkdown(row[n] || "") + "</td>").join("") + "</tr>").join("") + "</tbody></table>");
+          continue;
+        }
+        if (/^\s*([-+*])\s+/.test(line)) {
+          const items = [];
+          while (i < lines.length) {
+            const match = lines[i].match(/^\s*[-+*]\s+(?:\[([ xX])\]\s+)?(.*)$/);
+            if (!match) break;
+            const box = match[1] !== undefined ? '<input type="checkbox" disabled ' + (/x/i.test(match[1]) ? "checked" : "") + "> " : "";
+            items.push("<li>" + box + inlineMarkdown(match[2]) + "</li>");
+            i++;
+          }
+          out.push("<ul>" + items.join("") + "</ul>");
+          continue;
+        }
+        if (/^\s*\d+[.)]\s+/.test(line)) {
+          const items = [];
+          while (i < lines.length) {
+            const match = lines[i].match(/^\s*\d+[.)]\s+(.*)$/);
+            if (!match) break;
+            items.push("<li>" + inlineMarkdown(match[1]) + "</li>");
+            i++;
+          }
+          out.push("<ol>" + items.join("") + "</ol>");
+          continue;
+        }
+        const para = [line.trim()];
+        i++;
+        while (i < lines.length && !isBlockStart(lines, i) && !(i + 1 < lines.length && lines[i].includes("|") && /^\s*\|?\s*:?-{3,}/.test(lines[i + 1]))) para.push(lines[i++].trim());
+        out.push("<p>" + inlineMarkdown(para.join(" ")) + "</p>");
+      }
+      return out.join("\n");
+    }
+
+    function slugify(text) {
+      return text.toLowerCase().replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-") || "section";
+    }
+
+    function renderPreview() {
+      state.objectUrls.forEach(URL.revokeObjectURL);
+      state.objectUrls = [];
+      els.preview.innerHTML = renderMarkdown(state.content);
+      renderOutline();
+      els.preview.querySelectorAll(".wikilink").forEach(btn => btn.addEventListener("click", () => openWiki(btn.dataset.wiki)));
+      els.preview.querySelectorAll("a[href]").forEach(link => link.addEventListener("click", event => openRelativeMarkdownLink(event, link)));
+      resolveLocalImages();
+    }
+
+    function resolveRelativePath(target) {
+      let decoded = target;
+      try { decoded = decodeURIComponent(target); } catch (_) {}
+      decoded = decoded.split("#")[0].split("?")[0];
+      const base = state.activePath ? state.activePath.split("/").slice(0, -1) : [];
+      const parts = decoded.startsWith("/") ? [] : base;
+      for (const part of decoded.split("/")) {
+        if (!part || part === ".") continue;
+        if (part === "..") parts.pop(); else parts.push(part);
+      }
+      return parts.join("/");
+    }
+
+    async function openRelativeMarkdownLink(event, link) {
+      const href = link.getAttribute("href") || "";
+      if (/^(https?:|mailto:|tel:|#)/i.test(href) || !markdownExt.test(href.split(/[?#]/)[0])) return;
+      const path = resolveRelativePath(href);
+      if (!state.files.has(path)) return;
+      event.preventDefault();
+      await openFile(path);
+    }
+
+    async function resolveLocalImages() {
+      if (!state.rootHandle || state.virtual) return;
+      const images = [...els.preview.querySelectorAll("img[src]")];
+      for (const image of images) {
+        const src = image.getAttribute("src") || "";
+        if (/^(https?:|data:|blob:|#)/i.test(src)) continue;
+        const path = resolveRelativePath(src);
+        const parts = path.split("/").filter(Boolean);
+        const fileName = parts.pop();
+        if (!fileName) continue;
+        try {
+          let dir = state.rootHandle;
+          for (const part of parts) dir = await dir.getDirectoryHandle(part);
+          const handle = await dir.getFileHandle(fileName);
+          const file = await handle.getFile();
+          const url = URL.createObjectURL(file);
+          state.objectUrls.push(url);
+          image.src = url;
+        } catch (_) {
+          image.title = "Local image not found: " + path;
+        }
+      }
+    }
+
+    function renderOutline() {
+      const headings = [];
+      state.content.split(/\r?\n/).forEach((line, index) => {
+        const m = line.match(/^\s*(#{1,6})\s+(.+?)\s*#*\s*$/);
+        if (m) headings.push({ level: m[1].length, text: m[2], line: index });
+      });
+      if (!headings.length) { els.outline.innerHTML = '<div class="empty-side">Headings appear here.</div>'; return; }
+      els.outline.innerHTML = "";
+      headings.forEach(h => {
+        const btn = document.createElement("button");
+        btn.textContent = h.text;
+        btn.style.paddingLeft = (8 + (h.level - 1) * 10) + "px";
+        btn.addEventListener("click", () => goToLine(h.line));
+        els.outline.append(btn);
+      });
+    }
+
+    function goToLine(line) {
+      const lines = els.editor.value.split("\n");
+      let pos = 0;
+      for (let i = 0; i < line; i++) pos += lines[i].length + 1;
+      els.editor.focus();
+      els.editor.setSelectionRange(pos, pos + (lines[line]?.length || 0));
+      const ratio = line / Math.max(1, lines.length - 1);
+      els.editor.scrollTop = ratio * (els.editor.scrollHeight - els.editor.clientHeight);
+    }
+
+    async function openWiki(target) {
+      const needle = target.trim().replace(/\.(md|markdown)$/i, "").toLowerCase();
+      const found = [...state.files.keys()].find(path => path.split("/").pop().replace(/\.(md|markdown|mdown|mkd|txt)$/i, "").toLowerCase() === needle);
+      if (found) await openFile(found); else toast("No note named " + target);
+    }
+
+    function updateStats() {
+      const text = state.content.trim();
+      const words = text ? (text.match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) || []).length : 0;
+      const mins = words ? Math.max(1, Math.ceil(words / 220)) : 0;
+      els.wordStatus.textContent = words.toLocaleString() + " words";
+      els.readStatus.textContent = mins + " min read";
+      updateCursor();
+    }
+
+    function updateCursor() {
+      const before = els.editor.value.slice(0, els.editor.selectionStart);
+      const lines = before.split("\n");
+      els.cursorStatus.textContent = "Ln " + lines.length + ", Col " + (lines.at(-1).length + 1);
+    }
+
+    function setViewMode(mode) {
+      if (innerWidth < 760 && mode === "split") mode = "editor";
+      state.viewMode = mode;
+      els.surface.className = "surface" + (mode === "editor" ? " editor-mode" : mode === "preview" ? " preview-mode" : "");
+      $$("[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+      if (mode !== "editor") scheduleRender(true);
+    }
+
+    function formatSelection(type) {
+      const el = els.editor;
+      const start = el.selectionStart, end = el.selectionEnd, selected = el.value.slice(start, end);
+      const lineStart = el.value.lastIndexOf("\n", start - 1) + 1;
+      let replacement = selected, cursorStart = start, cursorEnd = end;
+      const wrap = (a, b = a, placeholder = "text") => {
+        const body = selected || placeholder;
+        replacement = a + body + b;
+        cursorStart = start + a.length;
+        cursorEnd = cursorStart + body.length;
+      };
+      if (type === "bold") wrap("**");
+      if (type === "italic") wrap("*");
+      if (type === "code") wrap("`");
+      if (type === "link") wrap("[", "](https://)", "link text");
+      if (type === "heading") { replacement = "## " + (selected || "Heading"); cursorStart = lineStart + 3; cursorEnd = cursorStart + (selected || "Heading").length; el.setSelectionRange(lineStart, end); }
+      if (type === "task") { replacement = "- [ ] " + (selected || "Task"); cursorStart = lineStart + 6; cursorEnd = cursorStart + (selected || "Task").length; el.setSelectionRange(lineStart, end); }
+      if (type === "quote") { replacement = "> " + (selected || "Quote"); cursorStart = lineStart + 2; cursorEnd = cursorStart + (selected || "Quote").length; el.setSelectionRange(lineStart, end); }
+      el.setRangeText(replacement, el.selectionStart, el.selectionEnd, "select");
+      el.setSelectionRange(cursorStart, cursorEnd);
+      el.focus();
+      onEdit();
+    }
+
+    async function backupDraft(isDirty) {
+      if (!navigator.storage?.getDirectory || !state.activePath) return;
+      try {
+        const root = await navigator.storage.getDirectory();
+        const app = await root.getDirectoryHandle("livemd", { create: true });
+        const backups = await app.getDirectoryHandle("drafts", { create: true });
+        const key = hash32((state.rootName || "virtual") + ":" + state.activePath) + ".json";
+        const handle = await backups.getFileHandle(key, { create: true });
+        const writable = await handle.createWritable();
+        await writable.write(JSON.stringify({
+          key, rootName: state.rootName || "Snapshot", path: state.activePath,
+          content: state.content, savedAt: Date.now(), dirty: !!isDirty
+        }));
+        await writable.close();
+      } catch (_) {}
+    }
+
+    function hash32(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return (h >>> 0).toString(36);
+    }
+
+    async function listDrafts() {
+      const list = [];
+      if (!navigator.storage?.getDirectory) return list;
+      try {
+        const root = await navigator.storage.getDirectory();
+        const app = await root.getDirectoryHandle("livemd");
+        const backups = await app.getDirectoryHandle("drafts");
+        for await (const handle of backups.values()) {
+          if (handle.kind !== "file") continue;
+          try { list.push(JSON.parse(await (await handle.getFile()).text())); } catch (_) {}
+        }
+      } catch (_) {}
+      return list.sort((a, b) => b.savedAt - a.savedAt);
+    }
+
+    async function showRecovery() {
+      const dialog = $("#recoveryDialog"), body = $("#recoveryList");
+      body.innerHTML = '<div class="empty-side">Loading...</div>';
+      dialog.showModal();
+      const drafts = await listDrafts();
+      body.innerHTML = "";
+      if (!drafts.length) { body.innerHTML = '<div class="empty-side">No recovery drafts found.</div>'; return; }
+      drafts.forEach(d => {
+        const node = document.createElement("button");
+        node.className = "result";
+        node.innerHTML = "<strong></strong><span></span>";
+        node.querySelector("strong").textContent = d.rootName + " / " + d.path + (d.dirty ? " - unsaved" : "");
+        node.querySelector("span").textContent = new Date(d.savedAt).toLocaleString() + " - " + countWords(d.content) + " words";
+        node.addEventListener("click", () => { dialog.close(); openVirtual(d.path, d.content, "Recovered draft"); });
+        body.append(node);
+      });
+    }
+
+    function countWords(text) { return (text.match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) || []).length; }
+
+    async function compressText(text) {
+      if (!("CompressionStream" in window)) return { type: "u", bytes: new TextEncoder().encode(text) };
+      const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+      return { type: "g", bytes: new Uint8Array(await new Response(stream).arrayBuffer()) };
+    }
+
+    async function decompressText(type, bytes) {
+      if (type === "g") {
+        if (!("DecompressionStream" in window)) throw new Error("This browser cannot decompress the shared note.");
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+        return await new Response(stream).text();
+      }
+      return new TextDecoder().decode(bytes);
+    }
+
+    function toBase64Url(bytes) {
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    }
+
+    function fromBase64Url(text) {
+      const base64 = text.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((text.length + 3) % 4);
+      const binary = atob(base64);
+      return Uint8Array.from(binary, c => c.charCodeAt(0));
+    }
+
+    async function createPermalink() {
+      if (!state.activePath) return;
+      try {
+        const payload = JSON.stringify({ v: 1, n: state.activePath.split("/").pop(), c: state.content, t: Date.now() });
+        const packed = await compressText(payload);
+        let base = state.settings.shareBase.trim() || location.href.split("#")[0];
+        if (/^file:/i.test(base) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(base)) {
+          toast("Set a public app URL in Settings before sharing outside this device", 4200);
+        }
+        base = base.replace(/#.*$/, "");
+        const url = base + "#s=" + packed.type + "." + toBase64Url(packed.bytes);
+        await navigator.clipboard.writeText(url);
+        const size = new TextEncoder().encode(url).length;
+        toast(size > 12000 ? "Permalink copied. It is large and some apps may truncate it." : "Permalink copied");
+      } catch (error) { toast(error.message || "Could not create permalink"); }
+    }
+
+    async function loadPermalink() {
+      const match = location.hash.match(/^#s=([ug])\.([A-Za-z0-9_-]+)$/);
+      if (!match) return false;
+      try {
+        const text = await decompressText(match[1], fromBase64Url(match[2]));
+        const data = JSON.parse(text);
+        if (!data || data.v !== 1 || typeof data.c !== "string") throw new Error("Invalid shared note");
+        openVirtual(data.n || "shared-note.md", data.c, "Shared permalink");
+        return true;
+      } catch (error) {
+        toast(error.message || "Could not open shared note", 4200);
+        return false;
+      }
+    }
+
+    async function copyMarkdown() {
+      try { await navigator.clipboard.writeText(state.content); toast("Markdown copied"); }
+      catch (_) { toast("Clipboard permission was denied"); }
+    }
+
+    function downloadBlob(content, name, type) {
+      const url = URL.createObjectURL(new Blob([content], { type }));
+      const a = document.createElement("a");
+      a.href = url; a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function downloadMarkdown() {
+      downloadBlob(state.content, (state.activePath || "note.md").split("/").pop(), "text/markdown;charset=utf-8");
+    }
+
+    function exportHtml() {
+      const title = escapeHtml((state.activePath || "note").replace(/\.[^.]+$/, ""));
+      const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{max-width:820px;margin:40px auto;padding:0 22px;font:17px/1.65 system-ui;color:#202124}h1,h2{border-bottom:1px solid #ddd;padding-bottom:.25em}pre{overflow:auto;background:#111827;color:#f4f4f5;padding:16px;border-radius:8px}code{font-family:ui-monospace,monospace;background:#f1f3f5;padding:.12em .3em;border-radius:4px}pre code{background:none;padding:0}blockquote{border-left:4px solid #666;padding-left:16px;color:#60646c}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:7px 10px}img{max-width:100%}</style></head><body>${renderMarkdown(state.content)}</body></html>`;
+      downloadBlob(html, title.replace(/[^a-z0-9_-]+/gi, "-") + ".html", "text/html;charset=utf-8");
+    }
+
+    async function searchContents(query) {
+      const q = query.trim().toLowerCase();
+      const results = $("#searchResults");
+      if (q.length < 2) { results.innerHTML = '<div class="empty-side">Type at least two characters.</div>'; return; }
+      results.innerHTML = '<div class="empty-side">Searching...</div>';
+      const found = [];
+      for (const item of state.files.values()) {
+        try {
+          const text = item.path === state.activePath ? state.content : await (await item.handle.getFile()).text();
+          const lower = text.toLowerCase();
+          const at = lower.indexOf(q);
+          if (at >= 0) {
+            const start = Math.max(0, at - 70), end = Math.min(text.length, at + q.length + 110);
+            found.push({ path: item.path, snippet: text.slice(start, end).replace(/\s+/g, " ") });
+          }
+        } catch (_) {}
+        if (found.length >= 60) break;
+      }
+      results.innerHTML = "";
+      if (!found.length) { results.innerHTML = '<div class="empty-side">No matches.</div>'; return; }
+      found.forEach(r => {
+        const node = document.createElement("button");
+        node.className = "result";
+        node.innerHTML = "<strong></strong><span></span>";
+        node.querySelector("strong").textContent = r.path;
+        node.querySelector("span").textContent = r.snippet;
+        node.addEventListener("click", async () => { $("#searchDialog").close(); await openFile(r.path); const at = els.editor.value.toLowerCase().indexOf(q); if (at >= 0) { els.editor.focus(); els.editor.setSelectionRange(at, at + q.length); } });
+        results.append(node);
+      });
+    }
+
+    const commands = [
+      { name: "Open folder", keys: "Ctrl O", run: () => openFolder() },
+      { name: "Open private OPFS workspace", keys: "", run: openPrivateWorkspace },
+      { name: "New note", keys: "Ctrl N", run: createNote },
+      { name: "Save", keys: "Ctrl S", run: saveCurrent },
+      { name: "Copy permalink", keys: "Ctrl Shift P", run: createPermalink },
+      { name: "Search folder contents", keys: "Ctrl Shift F", run: showSearch },
+      { name: "Copy Markdown", keys: "", run: copyMarkdown },
+      { name: "Download Markdown copy", keys: "", run: downloadMarkdown },
+      { name: "Save as", keys: "", run: saveAs },
+      { name: "Export rendered HTML", keys: "", run: exportHtml },
+      { name: "Recover drafts", keys: "", run: showRecovery },
+      { name: "Toggle editor", keys: "", run: () => setViewMode("editor") },
+      { name: "Toggle split view", keys: "", run: () => setViewMode("split") },
+      { name: "Toggle preview", keys: "", run: () => setViewMode("preview") },
+      { name: "Settings", keys: "", run: showSettings }
+    ];
+
+    function showCommands() {
+      const dialog = $("#commandDialog");
+      $("#commandInput").value = "";
+      renderCommands("");
+      dialog.showModal();
+      setTimeout(() => $("#commandInput").focus(), 0);
+    }
+
+    function renderCommands(query) {
+      const q = query.toLowerCase();
+      const list = $("#commandList");
+      list.innerHTML = "";
+      commands.filter(c => !q || c.name.toLowerCase().includes(q)).forEach((c, i) => {
+        const btn = document.createElement("button");
+        btn.className = "command" + (i === 0 ? " selected" : "");
+        btn.innerHTML = "<span></span>" + (c.keys ? "<kbd></kbd>" : "");
+        btn.querySelector("span").textContent = c.name;
+        if (c.keys) btn.querySelector("kbd").textContent = c.keys;
+        btn.addEventListener("click", () => { $("#commandDialog").close(); c.run(); });
+        list.append(btn);
+      });
+    }
+
+    function showSearch() {
+      if (!state.rootHandle) return toast("Open a folder first");
+      $("#searchDialog").showModal();
+      $("#contentSearchInput").value = "";
+      $("#searchResults").innerHTML = '<div class="empty-side">Type at least two characters.</div>';
+      setTimeout(() => $("#contentSearchInput").focus(), 0);
+    }
+
+    function showSettings() {
+      $("#themeSelect").value = state.settings.theme;
+      $("#autosaveCheck").checked = state.settings.autosave;
+      $("#spellcheckCheck").checked = state.settings.spellcheck;
+      $("#syncScrollCheck").checked = state.settings.syncScroll;
+      $("#shareBaseInput").value = state.settings.shareBase;
+      $("#fontSizeInput").value = state.settings.fontSize;
+      $("#settingsDialog").showModal();
+    }
+
+    function saveSettings() {
+      state.settings.theme = $("#themeSelect").value;
+      state.settings.autosave = $("#autosaveCheck").checked;
+      state.settings.spellcheck = $("#spellcheckCheck").checked;
+      state.settings.syncScroll = $("#syncScrollCheck").checked;
+      state.settings.shareBase = $("#shareBaseInput").value.trim();
+      state.settings.fontSize = Number($("#fontSizeInput").value);
+      localStorage.setItem("livemd:settings", JSON.stringify(state.settings));
+      applySettings();
+      toast("Settings saved");
+    }
+
+    async function importDroppedFiles(fileList) {
+      if (!state.rootHandle) return toast("Open a destination folder first");
+      const files = [...fileList].filter(f => markdownExt.test(f.name));
+      if (!files.length) return toast("No Markdown files found");
+      for (const file of files) {
+        try {
+          const handle = await state.rootHandle.getFileHandle(file.name, { create: true });
+          const writable = await handle.createWritable();
+          await writable.write(await file.text());
+          await writable.close();
+        } catch (error) { toast("Could not import " + file.name); }
+      }
+      state.files.clear();
+      await scanFolder(state.rootHandle);
+      renderFileTree();
+      toast("Imported " + files.length + " file" + (files.length === 1 ? "" : "s"));
+    }
+
+    function bindEvents() {
+      $("#openFolderBtn").addEventListener("click", () => openFolder());
+      $("#welcomeOpenBtn").addEventListener("click", () => openFolder());
+      $("#privateBtn").addEventListener("click", openPrivateWorkspace);
+      els.reopenBtn.addEventListener("click", async () => { try { const h = await idbGet("recentFolder"); if (h) await openFolder(h); } catch (_) {} });
+      $("#sampleBtn").addEventListener("click", sampleNote);
+      $("#recoverBtn").addEventListener("click", showRecovery);
+      $("#closeRecoveryBtn").addEventListener("click", () => $("#recoveryDialog").close());
+      $("#sidebarToggle").addEventListener("click", () => document.body.classList.toggle("sidebar-open"));
+      els.newNoteBtn.addEventListener("click", createNote);
+      els.fileFilter.addEventListener("input", renderFileTree);
+      els.editor.addEventListener("input", onEdit);
+      els.editor.addEventListener("click", updateCursor);
+      els.editor.addEventListener("keyup", updateCursor);
+      els.editor.addEventListener("scroll", () => {
+        if (!state.settings.syncScroll || state.viewMode !== "split") return;
+        const maxA = els.editor.scrollHeight - els.editor.clientHeight;
+        const maxB = els.previewWrap.scrollHeight - els.previewWrap.clientHeight;
+        if (maxA > 0 && maxB > 0) els.previewWrap.scrollTop = (els.editor.scrollTop / maxA) * maxB;
+      });
+      $$("[data-mode]").forEach(btn => btn.addEventListener("click", () => setViewMode(btn.dataset.mode)));
+      $$("[data-format]").forEach(btn => btn.addEventListener("click", () => formatSelection(btn.dataset.format)));
+      els.saveBtn.addEventListener("click", () => saveCurrent());
+      els.shareBtn.addEventListener("click", createPermalink);
+      $("#commandBtn").addEventListener("click", showCommands);
+      $("#settingsBtn").addEventListener("click", showSettings);
+      $("#saveSettingsBtn").addEventListener("click", saveSettings);
+      $("#fontSizeInput").addEventListener("input", e => { els.editor.style.fontSize = e.target.value + "px"; });
+      $("#commandInput").addEventListener("input", e => renderCommands(e.target.value));
+      $("#commandInput").addEventListener("keydown", e => {
+        if (e.key === "Enter") { e.preventDefault(); $("#commandList .command")?.click(); }
+      });
+      $("#moreBtn").addEventListener("click", () => $("#actionsDialog").showModal());
+      $("#closeActionsBtn").addEventListener("click", () => $("#actionsDialog").close());
+      $("#copyMarkdownBtn").addEventListener("click", () => { $("#actionsDialog").close(); copyMarkdown(); });
+      $("#downloadMarkdownBtn").addEventListener("click", () => { $("#actionsDialog").close(); downloadMarkdown(); });
+      $("#saveAsBtn").addEventListener("click", () => { $("#actionsDialog").close(); saveAs(); });
+      $("#exportHtmlBtn").addEventListener("click", () => { $("#actionsDialog").close(); exportHtml(); });
+      $("#renameBtn").addEventListener("click", () => { $("#actionsDialog").close(); renameCurrent(); });
+      $("#deleteBtn").addEventListener("click", () => { $("#actionsDialog").close(); deleteCurrent(); });
+      $("#closeSearchBtn").addEventListener("click", () => $("#searchDialog").close());
+      $("#contentSearchInput").addEventListener("input", e => {
+        clearTimeout(state.searchTimer);
+        state.searchTimer = setTimeout(() => searchContents(e.target.value), 180);
+      });
+      addEventListener("keydown", e => {
+        const mod = e.metaKey || e.ctrlKey;
+        if (!mod) return;
+        const key = e.key.toLowerCase();
+        if (key === "s") { e.preventDefault(); saveCurrent(); }
+        else if (key === "o") { e.preventDefault(); openFolder(); }
+        else if (key === "n") { e.preventDefault(); createNote(); }
+        else if (key === "k") { e.preventDefault(); showCommands(); }
+        else if (key === "p" && e.shiftKey) { e.preventDefault(); createPermalink(); }
+        else if (key === "f" && e.shiftKey) { e.preventDefault(); showSearch(); }
+      });
+      addEventListener("beforeunload", e => { if (state.dirty && !state.settings.autosave) { e.preventDefault(); e.returnValue = ""; } });
+      addEventListener("resize", () => { if (innerWidth < 760 && state.viewMode === "split") setViewMode("editor"); });
+      addEventListener("dragenter", e => { e.preventDefault(); document.body.classList.add("dragging"); });
+      addEventListener("dragover", e => e.preventDefault());
+      addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
+      addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("dragging"); importDroppedFiles(e.dataTransfer.files); });
+      matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (state.settings.theme === "system") applySettings(); });
+    }
+
+    async function init() {
+      loadSettings();
+      updateSupport();
+      bindEvents();
+      initRecent();
+      const shared = await loadPermalink();
+      if (!shared) showWelcome();
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>
